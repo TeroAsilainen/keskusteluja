@@ -42,7 +42,7 @@ Keskeiset rajapinnat (virhevastaukset ja tavalliset vastaukset JSON-muodossa; on
 
 ## Käynnistys Dockerilla
 
-1. Kopioi `.env.example` tiedostoksi `.env` ja vaihda ainakin tietokannan salasana sekä satunnainen, vähintään 32 merkin `JWT_SECRET`.
+1. Kopioi `.env.example` projektin juureen `.env`-tiedostoksi ja vaihda ainakin tietokannan salasana sekä satunnainen, vähintään 32 merkin `JWT_SECRET`.
 
    PowerShell:
 
@@ -50,6 +50,8 @@ Keskeiset rajapinnat (virhevastaukset ja tavalliset vastaukset JSON-muodossa; on
    Copy-Item .env.example .env
    notepad .env
    ```
+
+   Compose käyttää juuren `.env`-tiedostoa tietokannan asetuksiin ja välittää sen backend-kontille. Tiedostoa ei kopioida Docker-kuvaan; `backend/.env`-tiedostoa ei tarvita.
 
 2. Käynnistä palvelut projektin juuressa:
 
