@@ -3,6 +3,9 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/authRoutes.js';
 import groupRoutes from './routes/groupRoutes.js';
 import discussionRoutes from './routes/discussionRoutes.js';
@@ -29,6 +32,14 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/groups', requireAuth, groupRoutes);
 app.use('/api/discussions', requireAuth, discussionRoutes);
+const frontendBuildPath = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
+if (existsSync(frontendBuildPath)) {
+  app.use(express.static(frontendBuildPath));
+  app.get('*', (req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+    return res.sendFile(resolve(frontendBuildPath, 'index.html'));
+  });
+}
 app.use(notFound);
 app.use(handleError);
 

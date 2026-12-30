@@ -63,6 +63,35 @@ Keskeiset rajapinnat (virhevastaukset ja tavalliset vastaukset JSON-muodossa; on
 
 Tietokannan alustusskripti suoritetaan automaattisesti ensimmäisellä käynnistyksellä, kun PostgreSQL:n `postgres_data`-volyymi luodaan. Jo olemassa olevaan tietokantaan skeema asennetaan ajamalla `backend/db/init.sql` kyseistä tietokantaa vasten. Tuotantokäytössä aseta `NODE_ENV=production`, käytä HTTPS:ää, vahvaa ulkoista `JWT_SECRET`-salaisuutta ja rajaa `FRONTEND_ORIGIN` täsmällisesti.
 
+## Julkaisu Google Cloud Runiin GitHub Actionsilla
+
+Juurihakemiston Dockerfile rakentaa frontendin ja tarjoilee sen backendistä samassa Cloud Run -palvelussa. Frontend kutsuu siten API:a samalla originilla. Workflow `.github/workflows/deploy-cloud-run.yml` testaa backendin, rakentaa frontendin ja julkaisee uuden version jokaisella `main`-haaran pushilla; sen voi käynnistää myös GitHubin Actions-välilehdeltä.
+
+1. Luo Google Cloud -projektiin Artifact Registry -Docker-repositorio, Cloud SQL for PostgreSQL -instanssi, tietokanta ja tietokantakäyttäjä. Ota käyttöön Cloud Run-, Artifact Registry-, Cloud SQL Admin-, Secret Manager- ja Workload Identity Federation -rajapinnat. Alusta tietokannan skeema kerran ajamalla `backend/db/init.sql` Cloud SQL Studiossa.
+2. Tallenna Secret Manageriin `jwt-secret` (satunnainen, vähintään 32 merkin JWT-salaisuus) ja `db-password` (Cloud SQL -käyttäjän salasana). Älä lisää tuotantosalaisuuksia `.env`- tai GitHub-tiedostoihin.
+3. Luo kaksi palvelutiliä:
+   - GitHubin julkaisutilille tarvitaan `roles/run.admin`, `roles/artifactregistry.writer` ja `roles/iam.serviceAccountUser` Cloud Runin ajonaikaiseen palvelutiliin. Salli GitHubin Workload Identity Federationilla impersonoida tätä julkaisutiliä ja rajaa provider tälle repositoriolle `TeroAsilainen/keskusteluja`.
+   - Cloud Runin ajonaikaiselle palvelutilille tarvitaan `roles/cloudsql.client` sekä `roles/secretmanager.secretAccessor` salaisuuksiin `jwt-secret` ja `db-password`.
+4. Määritä repositorion GitHub Actions -muuttujat (**Settings → Secrets and variables → Actions → Variables**):
+
+   | Muuttuja | Arvo |
+   | --- | --- |
+   | `GCP_PROJECT_ID` | Google Cloud -projektin ID |
+   | `GCP_REGION` | Cloud Runin ja Artifact Registryn alue, esimerkiksi `europe-north1` |
+   | `AR_REPOSITORY` | Artifact Registry -repositoriosi nimi |
+   | `CLOUD_RUN_SERVICE` | Cloud Run -palvelun nimi |
+   | `CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT` | Ajonaikaisen palvelutilin sähköpostiosoite |
+   | `CLOUD_SQL_INSTANCE_CONNECTION_NAME` | `PROJECT_ID:REGION:INSTANCE_ID` |
+   | `PGDATABASE` | Cloud SQL -tietokannan nimi |
+   | `PGUSER` | Cloud SQL -käyttäjänimi |
+   | `WIF_PROVIDER` | Workload Identity Providerin koko resurssinimi |
+   | `WIF_SERVICE_ACCOUNT` | GitHubin impersonoiman julkaisutilin sähköpostiosoite |
+
+   `WIF_PROVIDER` on muotoa `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID`. GitHub Actions käyttää tätä OIDC-pohjaista tunnistautumista eikä pitkäikäistä palvelutiliavainta.
+5. Varmista, että Cloud Run voi käyttää Cloud SQL -instanssia ja että skeema on alustettu, ja pushaa `main`-haaraan. Workflow julkaisee Docker-imagen, määrittää palvelun `FRONTEND_ORIGIN`-arvoksi Cloud Runin URL:n ja tulostaa URL:n GitHub Actions -ajon lokeihin.
+
+Cloud Run -palvelu sallii julkisen HTTP-yhteyden, koska sovelluksen kirjautuminen ja API:n käyttöoikeudet hoidetaan sovelluksessa. `.env` on tarkoitettu paikalliseen kehitykseen eikä sitä julkaista.
+
 ## Paikallinen kehitys ilman Dockeria
 
 Käynnistä PostgreSQL ja luo skeema komennolla `psql $env:DATABASE_URL -f backend\db\init.sql`. Backend lukee asetukset `backend/.env`- tai projektin juuren `.env`-tiedostosta. Aseta joko `DATABASE_URL` tai PostgreSQL:n `POSTGRES_USER`, `POSTGRES_PASSWORD` ja `POSTGRES_DB` sekä vähintään 32 merkin `JWT_SECRET`. Windows PowerShellissä komennot voi ajaa näin:
