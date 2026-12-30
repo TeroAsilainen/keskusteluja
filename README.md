@@ -14,7 +14,11 @@ backend/
   src/routes/                 REST-reitit
   test/                       API- ja käyttöoikeustestit
 frontend/
-  src/App.jsx                 Näkymät ja sovelluksen reititys
+  src/App.jsx                 Sovelluksen reititys ja kirjautumistila
+  src/pages/                  Reittien sivunäkymät
+  src/components/             Sivujen ja sovelluksen yhteiset komponentit
+  src/hooks/                  Jaetut React-hookit
+  src/utils/                  Jaetut apufunktiot
   src/api.js                  Tunnistetiedot sisältävä REST-asiakas
   src/styles.css              Responsiivinen käyttöliittymä
 ```
